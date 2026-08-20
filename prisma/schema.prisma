@@ -1,0 +1,286 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  REGIONAL_ADMIN
+  LOCAL_ADMIN
+  CONTENT_MANAGER
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum AnnouncementScope {
+  NATIONAL
+  REGIONAL
+  LOCAL
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  password  String
+  name      String?
+  role      Role
+  regionId  String?
+  churchId  String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  region    Region?    @relation(fields: [regionId], references: [id], onDelete: SetNull)
+  church    Church?    @relation(fields: [churchId], references: [id], onDelete: SetNull)
+  articles  Article[]
+  auditLogs AuditLog[]
+  media     MediaItem[]
+  createdRegistrationLinks RegistrationLink[]
+}
+
+model Region {
+  id            String         @id @default(cuid())
+  name          String         @unique
+  slug          String         @unique
+  description   String?
+  createdAt     DateTime       @default(now())
+  churches      Church[]
+  admins        User[]
+  articles      Article[]
+  announcements Announcement[]
+  media         MediaItem[]
+  events        Event[]
+}
+
+model Church {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  regionId     String
+  city         String?
+  address      String?
+  description  String?
+  coverImage   String?
+  contactPhone String?
+  contactEmail String?
+  foundedAt    DateTime?
+  createdAt    DateTime @default(now())
+  region       Region   @relation(fields: [regionId], references: [id], onDelete: Cascade)
+  admins       User[]
+  articles     Article[]
+  announcements Announcement[]
+  media        MediaItem[]
+  events       Event[]
+  members      Member[]
+  academicYears AcademicYear[]
+  semesters    Semester[]
+  transactions Transaction[]
+  registrationLinks RegistrationLink[]
+
+  @@unique([name, regionId])
+}
+
+model Member {
+  id           String        @id @default(cuid())
+  name         String
+  email        String?
+  phone        String?
+  studentId    String?
+  department   String?
+  levelYear    String?
+  status       String        @default("ACTIVE")
+  isLeader     Boolean       @default(false)
+  position     String?
+  address      String?
+  nextOfKinName  String?
+  nextOfKinPhone String?
+  churchId     String
+  createdAt    DateTime      @default(now())
+  church       Church        @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([churchId])
+}
+
+model AcademicYear {
+  id        String     @id @default(cuid())
+  name      String
+  startDate DateTime
+  endDate   DateTime
+  isCurrent Boolean    @default(false)
+  churchId  String
+  createdAt DateTime   @default(now())
+  church    Church     @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  semesters Semester[]
+
+  @@index([churchId])
+}
+
+model Semester {
+  id             String      @id @default(cuid())
+  name           String
+  startDate      DateTime
+  endDate        DateTime
+  status         String      @default("PENDING")
+  academicYearId String
+  churchId       String
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  church         Church       @relation(fields: [churchId], references: [id], onDelete: Cascade)
+
+  @@index([academicYearId])
+  @@index([churchId])
+}
+
+model Transaction {
+  id          String   @id @default(cuid())
+  amount      Float
+  type        String
+  category    String
+  description String?
+  date        DateTime @default(now())
+  churchId    String
+  memberId    String?
+  createdAt   DateTime @default(now())
+  church      Church   @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  member      Member?  @relation(fields: [memberId], references: [id], onDelete: SetNull)
+
+  @@index([churchId])
+  @@index([memberId])
+}
+
+model Article {
+  id          String        @id @default(cuid())
+  title       String
+  slug        String        @unique
+  excerpt     String?
+  content     String
+  coverImage  String?
+  category    String?
+  authorName  String?
+  status      ContentStatus @default(DRAFT)
+  publishedAt DateTime?
+  authorId    String
+  regionId    String?
+  churchId    String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  author      User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  region      Region?       @relation(fields: [regionId], references: [id], onDelete: SetNull)
+  church      Church?       @relation(fields: [churchId], references: [id], onDelete: SetNull)
+}
+
+model Announcement {
+  id        String            @id @default(cuid())
+  title     String
+  body      String
+  scope     AnnouncementScope @default(LOCAL)
+  regionId  String?
+  churchId  String?
+  expiresAt DateTime?
+  createdAt DateTime          @default(now())
+  region    Region?           @relation(fields: [regionId], references: [id], onDelete: SetNull)
+  church    Church?           @relation(fields: [churchId], references: [id], onDelete: SetNull)
+}
+
+model Event {
+  id          String        @id @default(cuid())
+  title       String
+  description String?
+  date        DateTime
+  endDate     DateTime?
+  time        String?
+  venue       String?
+  category    String?
+  status      ContentStatus @default(DRAFT)
+
+  totalAttendance  Int?
+  totalMales       Int?
+  totalFemales     Int?
+  speaker          String?
+  topic            String?
+  challenges       String?
+  attitudeOfExecutives String?
+  remarks          String?
+  imageUrl         String?
+
+  regionId    String?
+  churchId    String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  region      Region?       @relation(fields: [regionId], references: [id], onDelete: SetNull)
+  church      Church?       @relation(fields: [churchId], references: [id], onDelete: SetNull)
+}
+
+model LeadershipMember {
+  id        String   @id @default(cuid())
+  name      String
+  portfolio String
+  program   String?
+  photo     String?
+  order     Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model ContactMessage {
+  id            String   @id @default(cuid())
+  name          String
+  phone         String?
+  academicLevel String?
+  requestType   String
+  message       String
+  status        String   @default("NEW")
+  createdAt     DateTime @default(now())
+}
+
+model MediaItem {
+  id           String   @id @default(cuid())
+  title        String
+  publicId     String   @unique
+  url          String
+  type         String   @default("IMAGE")
+  uploadedById String?
+  regionId     String?
+  churchId     String?
+  createdAt    DateTime @default(now())
+  uploadedBy   User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  region       Region?  @relation(fields: [regionId], references: [id], onDelete: SetNull)
+  church       Church?  @relation(fields: [churchId], references: [id], onDelete: SetNull)
+}
+
+model SiteSetting {
+  id    Int    @id @default(autoincrement())
+  key   String @unique
+  value String?
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  entity    String
+  entityId  String?
+  metadata  String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model RegistrationLink {
+  id              String   @id @default(cuid())
+  token           String   @unique
+  churchId        String
+  createdById     String
+  expiresAt       DateTime
+  maxSubmissions  Int      @default(100)
+  submissionCount Int      @default(0)
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  church          Church   @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  createdBy       User     @relation(fields: [createdById], references: [id])
+
+  @@index([token])
+  @@index([churchId])
+}
